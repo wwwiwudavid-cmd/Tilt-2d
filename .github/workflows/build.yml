@@ -19,8 +19,17 @@ jobs:
           mkdir -p $T
           unzip -q -j Godot_v${V}_export_templates.tpz -d $T
           rm Godot_v${V}_*
+      - name: Find the project
+        run: |
+          if [ -z "$(find . -name project.godot)" ]; then
+            for z in $(find . -name '*.zip' | tr ' ' '?'); do unzip -oq "$z" -d unpacked; done
+          fi
+          F=$(find . -name project.godot | head -n 1)
+          if [ -z "$F" ]; then echo "project.godot is not in this repo. Upload it."; git ls-files; exit 1; fi
+          echo "PROJECT=$(dirname "$F")" >> "$GITHUB_ENV"
       - name: Export APK
         run: |
+          cd "$PROJECT"
           keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
           mkdir -p ~/.config/godot build
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path="%s"\nexport/android/android_sdk_path="%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.3.tres
@@ -29,7 +38,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           /tmp/godot --headless --import || true
           /tmp/godot --headless --export-debug Android build/tiltbox.apk
-          test -f build/tiltbox.apk
+          cp build/tiltbox.apk "$GITHUB_WORKSPACE/tiltbox.apk"
       - uses: actions/upload-artifact@v4
-        with: {name: tiltbox-apk, path: build/tiltbox.apk}
+        with: {name: tiltbox-apk, path: tiltbox.apk}
         
